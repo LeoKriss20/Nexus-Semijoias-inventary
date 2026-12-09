@@ -1,0 +1,25 @@
+MEU INVENTÁRIO DE JOIAS — INSTALAÇÃO RÁPIDA
+
+O QUE VEM NO PACOTE
+- index.html: aplicação web com login, inventário, edição de preços, lucro e leitura de códigos de barras.
+- supabase.sql: cria tabela e políticas privadas.
+- manifest.webmanifest e sw.js: permitem instalar como app/PWA.
+
+PASSOS
+1. Entre no projeto Supabase que você já usa. No SQL Editor, cole e execute todo o arquivo supabase.sql.
+2. Em Authentication > Users, use sua conta existente. Não crie acesso público e não compartilhe sua senha.
+3. Em Project Settings > API, copie Project URL e a chave publicável (publishable/anon). NUNCA use service_role/secret key no navegador.
+4. Publique a pasta em Cloudflare Pages como site estático (Direct Upload). Envie index.html, manifest.webmanifest e sw.js.
+5. Abra o endereço HTTPS gerado. Na primeira vez, cole URL e chave publicável; depois entre com seu e-mail e senha do Supabase.
+6. A primeira entrada importa as 57 joias transcritas. Confira descrições e custos, pois alguns textos da foto estavam pouco nítidos.
+7. No Android, Chrome > menu ⋮ > Instalar app / Adicionar à tela inicial. No computador, use o ícone Instalar na barra do navegador.
+
+CÓDIGOS DE BARRAS
+A lista transcrita não contém códigos de barras confiáveis. Ao escanear cada peça pela primeira vez, o app permitirá vincular o código a uma joia existente. Depois disso, novas leituras abrem a ficha automaticamente.
+A leitura usa a câmera traseira e requer HTTPS e permissão de câmera. Se o navegador não conseguir ler, digite o número manualmente.
+
+PRIVACIDADE
+- O banco usa Row Level Security: cada conta só vê linhas cujo owner_id corresponde ao seu próprio usuário.
+- Use apenas sua conta para entrar no app. Mesmo que outra conta do mesmo projeto esteja autenticada, não verá suas linhas.
+- A chave publicável pode estar no navegador; a proteção real é RLS. Nunca publique service_role.
+- Guarde o endereço do app e a senha. Os dados ficam no Supabase e sincronizam entre dispositivos.

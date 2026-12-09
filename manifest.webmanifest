@@ -1,0 +1,9 @@
+{
+  "name": "Meu Inventário de Joias",
+  "short_name": "Inventário",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f7f4f7",
+  "theme_color": "#442b3d",
+  "icons": []
+}

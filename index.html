@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#442b3d"><title>Meu Inventário de Joias</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--wine:#633d58;--wine2:#442b3d;--bg:#f7f4f7;--ink:#29242a;--muted:#766e78;--line:#e8e1e8;--green:#23764e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--wine2);color:#fff;padding:18px 16px 20px}header h1{font-size:22px;margin:0}header p{margin:3px 0 0;color:#e5dbe3;font-size:13px}
+main{max-width:1050px;margin:auto;padding:15px 12px 40px}.hidden{display:none!important}
+.panel{background:#fff;border:1px solid var(--line);border-radius:15px;padding:15px;margin-bottom:13px;box-shadow:0 3px 12px #2e1d2c08}
+label{display:block;font-size:13px;font-weight:650;margin:9px 0 5px}
+input,button,select{font:inherit}input[type=email],input[type=password],input[type=text],input[type=number],input[type=url],select{width:100%;padding:11px;border:1px solid #dcd4dc;border-radius:9px;background:#fff;color:var(--ink)}
+button{border:0;border-radius:10px;padding:11px 14px;background:var(--wine);color:#fff;font-weight:700;cursor:pointer}
+button.alt{background:#eee8ee;color:#473747}button.danger{background:#9b343d}.buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.metric{background:#f5f0f4;border-radius:11px;padding:11px}.metric small{display:block;color:var(--muted);font-size:12px}.metric b{font-size:18px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.muted{color:var(--muted);font-size:13px}
+.item{padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.item h3{font-size:15px;margin:0 0 4px}.item p{font-size:13px;color:var(--muted);margin:2px 0}
+.item button{padding:8px 10px;font-size:13px}.tag{display:inline-block;background:#e8f5ed;color:#236443;padding:3px 8px;border-radius:20px;font-size:12px;font-weight:700}
+#scanner{width:100%;max-width:440px;margin:12px auto}#scanner video{border-radius:12px}
+.result{background:#f6f0f5;border:1px solid #e7dce5;border-radius:12px;padding:14px}
+.small{font-size:12px}.price{font-weight:750;color:var(--green)}.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1}
+@media(max-width:620px){.grid{grid-template-columns:repeat(2,1fr)}header h1{font-size:20px}.panel{padding:13px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/html5-qrcode"></script>
+</head><body>
+<header><h1>💎 Meu Inventário de Joias</h1><p>Privado · Sincronizado entre seus dispositivos</p></header>
+<main>
+<section id="setup" class="panel hidden">
+<h2>Conectar banco privado</h2><p class="muted">Cole a URL do projeto Supabase e a chave publicável (anon/publishable). Nunca use a chave service_role.</p>
+<label>URL do projeto</label><input id="projectUrl" type="url" value="https://bwlkleauajruuawanncs.supabase.co">
+<label>Chave publicável</label><input id="publicKey" type="text" placeholder="sb_publishable_... ou chave anon">
+<div class="buttons"><button id="saveConfig">Guardar conexão</button></div>
+</section>
+<section id="login" class="panel hidden">
+<h2>Entrar na minha conta</h2><label>Correo electrónico</label><input id="email" type="email" autocomplete="username">
+<label>Contraseña</label><input id="password" type="password" autocomplete="current-password">
+<div class="buttons"><button id="signIn">Entrar</button><button class="alt" id="showSetup">Configurar conexión</button></div>
+<p class="muted" id="loginMsg">Usa el correo y la contraseña de tu cuenta privada de Supabase.</p>
+</section>
+<section id="app" class="hidden">
+<div class="panel"><div class="top"><div><b>Resumen</b><div class="muted" id="who"></div></div><button class="alt" id="logout">Salir</button></div>
+<div class="grid" style="margin-top:12px">
+<div class="metric"><small>Joyas</small><b id="total">0</b></div><div class="metric"><small>Disponibles</small><b id="available">0</b></div>
+<div class="metric"><small>Vendidas</small><b id="sold">0</b></div><div class="metric"><small>Ganancia realizada</small><b id="profit">R$ 0,00</b></div></div></div>
+<div class="tabs"><button id="tabScan">📷 Escanear</button><button class="alt" id="tabList">📋 Inventario</button></div>
+<section id="scanPanel" class="panel"><h2>Escanear código de barras</h2><p class="muted">Apunta la cámara al código de barras de la pieza. Si es la primera lectura, podrás vincularlo a una joya.</p>
+<div class="buttons"><button id="startScan">Abrir cámara</button><button class="alt" id="stopScan">Detener</button></div><div id="scanner"></div>
+<label>O escribir código manualmente</label><div class="top"><input id="manualCode" type=text placeholder="Código de barras" style="flex:1"><button id="lookup">Buscar</button></div>
+<div id="scanResult" style="margin-top:12px"></div></section>
+<section id="listPanel" class="panel hidden"><div class="top"><h2>Inventario</h2><button id="addItem">＋ Nueva joya</button></div>
+<input id="search" type=search placeholder="Buscar por referencia, descripción o código" style="margin:8px 0">
+<div id="items"></div></section>
+<section id="editPanel" class="panel hidden"><h2 id="editTitle">Editar joya</h2><input id="itemId" type=hidden>
+<label>Código de barras</label><input id="barcode" type=text>
+<label>Referencia</label><input id="reference" type=text>
+<label>Descripción</label><input id="description" type=text>
+<div class="grid"><div><label>Costo (R$)</label><input id="cost" type=number step=.01 min=0></div><div><label>Precio de venta (R$)</label><input id="salePrice" type=number step=.01 min=0></div></div>
+<p id="calc" class="muted"></p><label><input id="isSold" type=checkbox style="width:auto"> Marcar como vendida</label>
+<div class="buttons"><button id="saveItem">Guardar joya</button><button class="alt" id="cancelEdit">Cancelar</button></div></section>
+</section>
+</main>
+<script>
+const INITIAL = [["AN10572-32", "ANEL AU INFANTIL CORAÇÃO VAZADO", 32], ["ANL0254-89", "ANEL AU LISO BALOADO LARGO", 89], ["ANL0413-69", "ANEL AU LISO MÃE", 69], ["ANL0189-83", "ANEL AU LISO OURO FILETES LARGOS", 83], ["ANZ2023-69", "ANEL AU ZIRCÔNIA BALOADO SETE MINI ZIRC", 69], ["ANZ2341-44", "ANEL AU ZIRCÔNIA BALOADO VAZADO", 44], ["ANZ3214-84", "ANEL AU ZIRCÔNIA CHUVEIRO TRÊS FILETES", 84], ["ANZ3543-73", "ANEL AU ZIRCÔNIA DOIS SÍMBOLOS", 73], ["ANZ2993-63", "ANEL AU ZIRCÔNIA ESTILO CHUVEIRO", 63], ["ANZ2900-39", "ANEL AU ZIRCÔNIA FINO", 39], ["ANZ2682-65", "ANEL AU ZIRCÔNIA QUATRO FILETES", 65], ["ANZV0329-52", "ANEL AU ZIRCÔNIA VARIADO OURO", 52], ["ANGPP0075-116", "ANEL GRANDE PRATA PURA FLOR", 116], ["ANGPP0082-112", "ANEL GRANDE PRATA PURA SEIS ZIRCÔNIAS", 112], ["ANLPP0221-83", "ANEL LISO PRATA PURA CORAÇÃO VAZADO", 83], ["ARL0553-65", "ARGOLA AU LISA FINA REDONDA MÉDIA", 65], ["ARL0059-39", "ARGOLA AU LISA M MEIA CANA DOIS", 39], ["ARZ0838-74", "ARGOLA AU ZIRCÔNIA DOIS FILETES", 74], ["ARZ0639-79", "ARGOLA AU ZIRCÔNIA TRÊS AROS OVAIS", 79], ["AR0662-25", "ARGOLA DUPLA OVAL MEIA CANA LISA FINA", 25], ["AR1187-55", "ARGOLA TRABALHADA COM PONTOS DE ZIRCÔNIA", 55], ["ARZPP0158-89", "ARGOLA ZIRCÔNIA PRATA PURA ARO COM ZIRCÔNIAS", 89], ["BRCH0246-69", "BRINCO AU CHAPA FILETE CURVADO", 69], ["BRI0127-14", "BRINCO AU INFANTIL URSINHO", 14], ["BRL0465-89", "BRINCO AU LISO CÍRCULOS CHAPA", 89], ["BRP0089-42", "BRINCO AU PÉROLA BASE GOTA PING PÉROLA", 42], ["BRZT0086-52", "BRINCO AU TRIO ZIRCÔNIA CORAÇÃO", 52], ["BRZ1333-65", "BRINCO AU ZIRCÔNIA ARO CURVADO", 65], ["BRZ1108-24", "BRINCO AU ZIRCÔNIA CRUZ", 24], ["BRZ1578-68", "BRINCO AU ZIRCÔNIA FRANJA COM ZIRCÔNIA", 68], ["BRZ0993-48", "BRINCO AU ZIRCÔNIA GOTA VAZADA TRÊS PINGOS", 48], ["BRZ1714-43", "BRINCO AU ZIRCÔNIA LAÇO CRAVEJADO", 43], ["BRZ1645-48", "BRINCO AU ZIRCÔNIA QUADRADO VAZADO", 48], ["BSPV0011-14", "BRINCO BANHO DE PRATA BASE VARIADO", 14], ["BRPN0183-74", "BRINCO ZIRCÔNIA PRATA PURA NOVE", 74], ["CHCRL0310-77", "CHOKER AU LISA DETALHE EM CORAÇÕES", 77], ["CHOKR0018-73", "CHOKER AU ZIRCÔNIA GOTA CRISTAL", 73], ["CRL0168-73", "CORRENTE AU LISA ELO CARTIER FINO", 73], ["CPP0077-49", "CORRENTE BANHO DE PRATA ELO UM POR UM", 49], ["CRMV0003-28", "CORRENTE VENEZIANA INFANTIL", 28], ["ESCAP0011-94", "ESCAPULÁRIO AU DEUS É FIEL + VERSÍCULO", 94], ["GAL0029-56", "GARGANTILHA AU LISA CÍRCULOS CHAPA", 56], ["GAZ1676-63", "GARGANTILHA AU ZIRCÔNIA GOTA CRISTAL", 63], ["GAZ1742-76", "GARGANTILHA AU ZIRCÔNIA INFINITO", 76], ["PIC0063-21", "PINGENTE AU CRUCIFIXO PLACA", 21], ["PIF0060-38", "PINGENTE AU FILHOS MENINO/MENINA ROUPA", 38], ["PIZ0227-22", "PINGENTE AU ZIRCÔNIA CACHORRO", 22], ["PIZV0024-23", "PINGENTE AU ZIRCÔNIA VARIADO OURO", 23], ["PLI0397-25", "PULSEIRA AU INFANTIL BOLINHAS", 25], ["PLL0756-65", "PULSEIRA AU LISA BORBOLETA", 65], ["PLL0749-59", "PULSEIRA AU LISA SETA", 59], ["PLV0001-39", "PULSEIRA AU VARIADA OURO", 39], ["PLZ0033-79", "PULSEIRA AU ZIRCÔNIA M FIO TRABALHADO", 79], ["PLL0943-59", "PULSEIRA LACRAIA FINA", 59], ["PLLP0000-36", "PULSEIRA LISA PRATA CHAPAS EM FORMATO DE", 36], ["PLLP0115-66", "PULSEIRA LISA PRATA PURA BOLAS", 66], ["TNL0171-44", "TORNOZELEIRA AU LISA TRIÂNGULOS", 44]];
+const $=id=>document.getElementById(id);
+let client=null, scanner=null, rows=[], pendingCode='';
+const fmt=n=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(n)||0);
+function config(){return JSON.parse(localStorage.getItem('jewel_config')||'null')}
+function show(id){['setup','login','app'].forEach(x=>$(x).classList.toggle('hidden',x!==id))}
+function connect(){let c=config();if(!c){show('setup');return false}client=supabase.createClient(c.url,c.key);return true}
+function msg(t){$('loginMsg').textContent=t}
+$('saveConfig').onclick=()=>{let url=$('projectUrl').value.trim(),key=$('publicKey').value.trim();if(!url||!key){alert('Completa URL y clave publicable');return}localStorage.setItem('jewel_config',JSON.stringify({url,key}));connect();show('login')};
+$('showSetup').onclick=()=>{let c=config();if(c){$('projectUrl').value=c.url;$('publicKey').value=c.key}show('setup')};
+$('signIn').onclick=async()=>{if(!client&&!connect())return;let {data,error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){msg(error.message);return}await loadData();};
+$('logout').onclick=async()=>{await client.auth.signOut();show('login')};
+async function loadData(){let {data:{user}}=await client.auth.getUser();if(!user){show('login');return}
+$('who').textContent=user.email;
+let {data,error}=await client.from('jewelry_items').select('*').order('created_at');
+if(error){alert('Erro ao carregar: '+error.message);return}
+rows=data||[];
+if(rows.length===0){let seed=INITIAL.map(p=>({owner_id:user.id,reference:p[0],description:p[1],cost:p[2],sale_price:null,sold:false,barcode:null}));
+let ins=await client.from('jewelry_items').insert(seed).select();if(ins.error){alert('Erro ao importar inventário inicial: '+ins.error.message);return}rows=ins.data||[]}
+show('app');render();}
+function render(){let sold=rows.filter(x=>x.sold);$('total').textContent=rows.length;$('available').textContent=rows.length-sold.length;$('sold').textContent=sold.length;
+$('profit').textContent=fmt(sold.reduce((s,p)=>s+(Number(p.sale_price||0)-Number(p.cost||0)),0));
+let q=($('search').value||'').toLowerCase();$('items').innerHTML=rows.filter(p=>(p.reference+' '+p.description+' '+(p.barcode||'')).toLowerCase().includes(q)).map(p=>`<div class="item"><div class="top"><div><h3>${esc(p.description)}</h3><p>Ref. ${esc(p.reference||'—')} · Código ${esc(p.barcode||'sin vincular')}</p><p>Costo ${fmt(p.cost)} · Venta ${p.sale_price==null?'No definido':fmt(p.sale_price)} · <span class="price">Ganancia ${p.sale_price==null?'—':fmt(p.sale_price-p.cost)} (${p.cost?((p.sale_price-p.cost)/p.cost*100).toFixed(1):'0'}%)</span></p></div><div><span class="${p.sold?'tag':''}">${p.sold?'Vendida':'Disponible'}</span><br><button class="alt" onclick="editItem('${p.id}')">Editar</button></div></div></div>`).join('')||'<p class="muted">No se encontraron joyas.</p>'}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('search').oninput=render;
+function editItem(id){let p=rows.find(x=>x.id===id);if(!p)p={id:'',barcode:pendingCode,reference:'',description:'',cost:0,sale_price:null,sold:false};
+$('itemId').value=p.id;$('barcode').value=p.barcode||pendingCode;$('reference').value=p.reference||'';$('description').value=p.description||'';$('cost').value=p.cost??0;$('salePrice').value=p.sale_price??'';$('isSold').checked=!!p.sold;$('editTitle').textContent=p.id?'Editar joya':'Vincular nuevo código a una joya';$('editPanel').classList.remove('hidden');$('scanPanel').classList.add('hidden');$('listPanel').classList.add('hidden');updateCalc()}
+window.editItem=editItem;
+function updateCalc(){let c=Number($('cost').value),s=Number($('salePrice').value);$('calc').textContent=$('salePrice').value===''?'Introduce un precio de venta para calcular la ganancia.':`Ganancia: ${fmt(s-c)} · Margen sobre costo: ${c?((s-c)/c*100).toFixed(2):'0'}%`}
+$('cost').oninput=updateCalc;$('salePrice').oninput=updateCalc;
+$('addItem').onclick=()=>editItem(null);
+$('saveItem').onclick=async()=>{let {data:{user}}=await client.auth.getUser();let payload={owner_id:user.id,barcode:$('barcode').value.trim()||null,reference:$('reference').value.trim(),description:$('description').value.trim(),cost:Number($('cost').value)||0,sale_price:$('salePrice').value===''?null:Number($('salePrice').value),sold:$('isSold').checked};
+if(!payload.description){alert('Escribe la descripción de la joya');return}
+let id=$('itemId').value;let res=id?await client.from('jewelry_items').update(payload).eq('id',id).select().single():await client.from('jewelry_items').insert(payload).select().single();
+if(res.error){alert(res.error.message);return}let ix=rows.findIndex(x=>x.id===res.data.id);if(ix>=0)rows[ix]=res.data;else rows.push(res.data);pendingCode='';$('editPanel').classList.add('hidden');$('listPanel').classList.remove('hidden');render()};
+$('cancelEdit').onclick=()=>{$('editPanel').classList.add('hidden');$('scanPanel').classList.remove('hidden')};
+async function lookup(code){code=String(code||'').trim();if(!code)return;pendingCode=code;let found=rows.find(p=>p.barcode===code);if(found){$('scanResult').innerHTML=`<div class="result"><h3>${esc(found.description)}</h3><p>Ref. ${esc(found.reference)} · Código ${esc(code)}</p><p>Costo: ${fmt(found.cost)} · Venta: ${found.sale_price==null?'Sin definir':fmt(found.sale_price)}</p><p class="price">Ganancia: ${found.sale_price==null?'—':fmt(found.sale_price-found.cost)}</p><p>${found.sold?'Ya está marcada como vendida':'Disponible'}</p><button onclick="editItem('${found.id}')">Abrir / editar esta joya</button></div>`}
+else{$('scanResult').innerHTML=`<div class="result"><b>Código no vinculado: ${esc(code)}</b><p>Selecciona una joya existente para asociar este código o crea una nueva.</p><label>Buscar joya</label><input id="matchSearch" type=text placeholder="Escribe referencia o nombre"><div id="matches"></div><button class="alt" onclick="editItem(null)">Crear nueva joya con este código</button></div>`;
+let draw=()=>{$('matches').innerHTML=rows.filter(p=>(p.reference+' '+p.description).toLowerCase().includes(($('matchSearch').value||'').toLowerCase())).slice(0,8).map(p=>`<div class="item"><b>${esc(p.description)}</b><p>${esc(p.reference)} · ${fmt(p.cost)}</p><button onclick="attachCode('${p.id}')">Vincular código</button></div>`).join('')};$('matchSearch').oninput=draw;draw()}}
+window.attachCode=async id=>{let p=rows.find(x=>x.id===id);let {data,error}=await client.from('jewelry_items').update({barcode:pendingCode}).eq('id',id).select().single();if(error){alert(error.message);return}Object.assign(p,data);lookup(pendingCode)};
+$('lookup').onclick=()=>lookup($('manualCode').value);$('manualCode').onkeydown=e=>{if(e.key==='Enter')lookup($('manualCode').value)};
+$('tabScan').onclick=()=>{$('scanPanel').classList.remove('hidden');$('listPanel').classList.add('hidden');$('editPanel').classList.add('hidden')};
+$('tabList').onclick=()=>{$('listPanel').classList.remove('hidden');$('scanPanel').classList.add('hidden');$('editPanel').classList.add('hidden');render()};
+$('startScan').onclick=async()=>{if(!window.Html5Qrcode){alert('No se pudo cargar el lector. Revisa la conexión a internet.');return}try{if(!scanner)scanner=new Html5Qrcode('scanner');await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:280,height:130},formatsToSupport:[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E,Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39]},async decoded=>{await scanner.stop();lookup(decoded)})}catch(e){alert('No se pudo abrir la cámara: '+e)}};
+$('stopScan').onclick=async()=>{if(scanner&&scanner.isScanning)await scanner.stop()};
+(async()=>{if(connect()){let {data:{session}}=await client.auth.getSession();if(session)await loadData();else show('login')}})();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
